@@ -36,11 +36,10 @@ function SetList({ sets, workoutId, rowId, mode, editing, unit }: {
 function WorkoutNotes({ workout, mode }: { workout: Workout; mode: 'completed' | 'draft' }) {
   return <details className="disclosure" open={mode === 'completed' || undefined}>
     <summary>Workout details</summary>
-    <ActionForm key={JSON.stringify([workout.title, workout.workoutDate, workout.notes])} action={saveWorkoutNotes.bind(null, workout.id, mode)} saved>
+    <ActionForm action={saveWorkoutNotes.bind(null, workout.id, mode)} saved>
       <div className="form-stack">
-        <label className="field">Title<input name="title" defaultValue={workout.title ?? ''} maxLength={80} /></label>
-        <label className="field">Workout date<input type="date" name="workoutDate" defaultValue={workout.workoutDate} required /></label>
-        <label className="field">Workout notes<textarea name="notes" defaultValue={workout.notes ?? ''} maxLength={2500} rows={3} /></label>
+        <label className="field">Workout date<input key={workout.workoutDate} type="date" name="workoutDate" defaultValue={workout.workoutDate} required /></label>
+        <label className="field">Workout notes<textarea key={workout.notes ?? ''} name="notes" defaultValue={workout.notes ?? ''} maxLength={2500} rows={3} /></label>
         <button className="button">Save details</button>
       </div>
     </ActionForm>
@@ -65,7 +64,7 @@ export default async function WorkoutPage({ params, searchParams }: { params: Pr
     <div className="page-heading">
       <div><h1>{workoutName(workout)}</h1><div className="muted heading-detail">
         <time dateTime={workout.workoutDate}>{displayDate(workout.workoutDate)}</time>
-        {workout.title && workout.typeName ? ` · ${workout.typeName}` : ''}{draft ? ' · In progress' : ''}
+        {draft ? ' · In progress' : ''}
       </div></div>
       {!draft && <Link className="button" href={editing ? `/workouts/${id}` : `/workouts/${id}?edit=1`}>{editing ? 'Done editing' : 'Edit workout'}</Link>}
     </div>
@@ -94,9 +93,9 @@ export default async function WorkoutPage({ params, searchParams }: { params: Pr
           seed={exercise.sets.at(-1) ?? reference?.sets[0]} unit={unit} repsByLoad={store.repsByLoad(exercise.exerciseId)} />}
         {editing ? <details className="disclosure exercise-options">
           <summary>{draft ? 'Exercise notes and order' : 'Exercise notes'}</summary>
-          <ActionForm key={exercise.notes ?? ''} saved action={saveExerciseNotes.bind(null, id, exercise.id, mode)}>
+          <ActionForm saved action={saveExerciseNotes.bind(null, id, exercise.id, mode)}>
             <div className="form-stack">
-              <label className="field">Exercise notes<textarea name="notes" defaultValue={exercise.notes ?? ''} maxLength={2500} rows={2} /></label>
+              <label className="field">Exercise notes<textarea key={exercise.notes ?? ''} name="notes" defaultValue={exercise.notes ?? ''} maxLength={2500} rows={2} /></label>
               <button className="button">Save notes</button>
             </div>
           </ActionForm>

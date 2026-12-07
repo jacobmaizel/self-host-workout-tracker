@@ -38,7 +38,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
           <li key={workout.id}>
             <Link href={`/workouts/${workout.id}`}>
               <div><strong>{workoutName(workout)}</strong><span className="muted row-detail">
-                {workout.title && workout.typeName ? `${workout.typeName} · ` : ''}
                 {workout.exerciseCount} {workout.exerciseCount === 1 ? 'exercise' : 'exercises'}
               </span></div>
               <time className="muted" dateTime={workout.workoutDate}>{displayDate(workout.workoutDate)}</time>

@@ -56,7 +56,6 @@ form, section { min-width: 0; }
 .form-stack { display: grid; gap: .8rem; }
 .form-stack > .button { justify-self: start; }
 .field { display: grid; gap: .25rem; font-weight: 600; min-width: 0; }
-.field .inline { display: inline; font-size: .8em; font-weight: 400; }
 input, textarea { width: 100%; min-width: 0; min-height: 44px; border: 1px solid var(--control); background: var(--surface); padding: .45rem .55rem; border-radius: .35rem; font-size: 1rem; font-weight: 400; }
 input[type="date"] { max-width: 17rem; }
 textarea { resize: vertical; }

@@ -10,7 +10,7 @@ export const workoutTypes = sqliteTable('workout_types', {
 export const workouts = sqliteTable('workouts', {
   id: text().primaryKey().notNull(),
   typeId: text('type_id').references(() => workoutTypes.id),
-  title: text(),
+  title: text(), // Retains custom titles from older databases.
   notes: text(),
   workoutDate: text('workout_date').notNull(),
   createdAt: text('created_at').notNull(),

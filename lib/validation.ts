@@ -6,7 +6,6 @@ export class WorkoutError extends Error {}
 export const id = z.uuid();
 export const name = z.string().trim().transform((value) => value.replace(/\s+/g, ' '))
   .pipe(z.string().min(1, 'Enter a name.').max(80, 'Use 80 characters or fewer.'));
-export const title = z.string().trim().max(80, 'Use 80 characters or fewer.');
 export const notes = z.string().trim().max(2500, 'Use 2,500 characters or fewer.');
 export const date = z.iso.date('Enter a valid workout date.');
 

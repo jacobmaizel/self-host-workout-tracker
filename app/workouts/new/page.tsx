@@ -41,7 +41,6 @@ export default async function NewWorkout({ searchParams }: { searchParams: Promi
         <div className="form-stack">
           <input type="hidden" name="typeId" value={selected?.id ?? ''} />
           <label className="field">Workout date<input type="date" name="workoutDate" defaultValue={workoutDate} required /></label>
-          <label className="field">Title <span className="muted inline">Optional</span><input name="title" type="text" maxLength={80} /></label>
           <div className="actions">
             {previous && <button className="button primary" name="sourceId" value={previous.id}>Start with these exercises</button>}
             <button className={`button ${previous ? '' : 'primary'}`}>{selected ? 'Start blank' : 'Start quick workout'}</button>

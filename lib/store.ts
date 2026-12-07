@@ -9,7 +9,6 @@ const historyOrder = [desc(workouts.workoutDate), desc(workouts.completedAt), de
 const summary = {
   id: workouts.id,
   workoutDate: workouts.workoutDate,
-  title: workouts.title,
   typeId: workouts.typeId,
   typeName: workoutTypes.name,
 };
@@ -182,7 +181,7 @@ export function createStore(sqlite: Database.Database, timeZone = process.env.TZ
     exerciseList() {
       return db.select({ id: exercises.id, name: exercises.name }).from(exercises).orderBy(asc(exercises.normalizedName)).all();
     },
-    start(input: { typeId?: string; typeName?: string; title: string; workoutDate: string; sourceId?: string }) {
+    start(input: { typeId?: string; typeName?: string; workoutDate: string; sourceId?: string }) {
       return write(() => {
         const draft = active();
         if (draft) return draft;
@@ -200,7 +199,7 @@ export function createStore(sqlite: Database.Database, timeZone = process.env.TZ
           throw new WorkoutError('The previous workout has changed. Refresh this page and try again.');
         }
         const id = randomUUID();
-        db.insert(workouts).values({ id, typeId, title: input.title || null, workoutDate: input.workoutDate,
+        db.insert(workouts).values({ id, typeId, workoutDate: input.workoutDate,
           createdAt: new Date().toISOString(), sourceWorkoutId: source?.id }).run();
         if (source) {
           const rows = exerciseRows(source.id);
@@ -268,10 +267,10 @@ export function createStore(sqlite: Database.Database, timeZone = process.env.TZ
         return member.exerciseId;
       });
     },
-    changeWorkout(workoutId: string, mode: EditMode, values: { title: string; notes: string; workoutDate: string }) {
+    changeWorkout(workoutId: string, mode: EditMode, values: { notes: string; workoutDate: string }) {
       return write(() => {
         assertMode(workoutId, mode);
-        db.update(workouts).set({ ...values, title: values.title || null, notes: values.notes || null }).where(eq(workouts.id, workoutId)).run();
+        db.update(workouts).set({ workoutDate: values.workoutDate, notes: values.notes || null }).where(eq(workouts.id, workoutId)).run();
       });
     },
     changeExerciseNotes(workoutId: string, rowId: string, mode: EditMode, notes: string) {

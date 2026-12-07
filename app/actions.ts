@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { getStore } from '@/lib/db';
-import { date, id, name, notes, setFields, title, WorkoutError } from '@/lib/validation';
+import { date, id, name, notes, setFields, WorkoutError } from '@/lib/validation';
 
 export type FormResult = { ok?: boolean; error?: string };
 export type SetResult = FormResult & { saved?: { reps: number; load: number | null; warmup: boolean; nextId: string } };
@@ -47,7 +47,6 @@ export async function startWorkout(_state: FormResult, form: FormData): Promise<
     const workoutId = getStore().start({
       typeId: typeId ? parse(id, typeId) : undefined,
       typeName: field(form, 'createType') ? parse(name, typeName) : undefined,
-      title: parse(title, field(form, 'title')),
       workoutDate: parse(date, field(form, 'workoutDate')),
       sourceId: sourceId ? parse(id, sourceId) : undefined,
     });
@@ -94,7 +93,6 @@ export async function correctSet(workoutId: string, rowId: string, setId: string
 export async function saveWorkoutNotes(workoutId: string, mode: string, _state: FormResult, form: FormData): Promise<FormResult> {
   return attempt(() => {
     getStore().changeWorkout(parse(id, workoutId), parse(modeSchema, mode), {
-      title: parse(title, field(form, 'title')),
       notes: parse(notes, field(form, 'notes')),
       workoutDate: parse(date, field(form, 'workoutDate')),
     });

@@ -4,8 +4,8 @@ export function displayDate(date: string, short = false) {
   }).format(new Date(`${date}T12:00:00Z`));
 }
 
-export function workoutName(workout: { title: string | null; typeName: string | null }) {
-  return workout.title || workout.typeName || 'Quick workout';
+export function workoutName(workout: { typeName: string | null }) {
+  return workout.typeName || 'Quick workout';
 }
 
 export function loadInput(load: number | null) {

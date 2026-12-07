@@ -4,7 +4,7 @@ import { test, type TestContext } from 'node:test';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { openDatabase } from '../scripts/sqlite.mjs';
-import { bestSet, workingSetStats } from '../lib/format';
+import { bestSet, workingSetStats, workoutName } from '../lib/format';
 import { createStore } from '../lib/store';
 import { setFields } from '../lib/validation';
 
@@ -16,7 +16,7 @@ function setup(context: TestContext) {
   return { store: createStore(sqlite), sqlite };
 }
 
-const date = (value: string) => ({ workoutDate: value, title: '' });
+const date = (value: string) => ({ workoutDate: value });
 
 test('same-type history seeds an empty draft, while manually added movements use their latest performance', (context) => {
   const { store } = setup(context);
@@ -158,4 +158,18 @@ test('history filters by type before paginating', (context) => {
   assert.equal(store.history(1, 1)[0].id, quick);
   assert.deepEqual(store.history(1, 1, typeId).map(({ id }) => id), [second, first]);
   assert.deepEqual(store.history(2, 1, typeId).map(({ id }) => id), [first]);
+});
+
+test('workout details use the type and preserve titles stored by older versions', (context) => {
+  const { store, sqlite } = setup(context);
+  const workoutId = store.start({ ...date('2026-12-07'), typeName: 'Arms' });
+  sqlite.prepare('update workouts set title = ? where id = ?').run('Arms at home', workoutId);
+  store.changeWorkout(workoutId, 'draft', { workoutDate: '2026-12-06', notes: 'Moved to Sunday' });
+
+  const workout = store.workout(workoutId)!;
+  assert.equal(workoutName(workout), 'Arms');
+  assert.equal(workout.workoutDate, '2026-12-06');
+  assert.equal(workout.notes, 'Moved to Sunday');
+  assert.deepEqual(sqlite.prepare('select title from workouts where id = ?').get(workoutId), { title: 'Arms at home' });
+  assert.equal(workoutName({ typeName: null }), 'Quick workout');
 });
