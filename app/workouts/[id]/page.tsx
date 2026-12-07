@@ -12,25 +12,39 @@ import type { LoggedSet, Workout } from '@/lib/store';
 function SetList({ sets, workoutId, rowId, mode, editing, unit }: {
   sets: LoggedSet[]; workoutId: string; rowId: string; mode: 'draft' | 'completed'; editing: boolean; unit: string;
 }) {
-  if (!sets.length) return null;
-  return <ol className="logged-sets">
-    {sets.map((set, index) => <li key={set.id}>
-      <span className="set-number">Set {index + 1}</span><strong>{setLabel(set, unit)}</strong>
-      {editing && <details className="set-edit">
-        <summary aria-label={`Edit set ${index + 1}`}>Edit</summary>
-        <ActionForm key={`${set.id}-${set.load}-${set.reps}-${set.warmup}`} action={correctSet.bind(null, workoutId, rowId, set.id, mode)}>
-          <div className="form-stack">
-            <div className="input-pair">
-              <label className="field">Weight ({unit})<input name="load" inputMode="decimal" defaultValue={loadInput(set.load)} placeholder="—" /></label>
-              <label className="field">Reps<input name="reps" inputMode="numeric" defaultValue={set.reps} required /></label>
-            </div>
-            <WarmupField defaultChecked={set.warmup} />
-            <div className="actions"><button className="button">Save set</button><button className="button subtle danger" name="remove" value="1" formNoValidate>Remove</button></div>
-          </div>
-        </ActionForm>
-      </details>}
-    </li>)}
-  </ol>;
+  if (!sets.length) return <p className="muted">No sets logged yet.</p>;
+  return <div className="set-log" data-editable={editing || undefined}>
+    <div className="set-grid set-head" aria-hidden="true">
+      <span>Set</span><span>Weight ({unit})</span><span>Reps</span>
+    </div>
+    <ol className="logged-sets">
+      {sets.map((set, index) => {
+        const values = <>
+          <span className="set-number"><span className="sr-only">Set </span>{index + 1}</span>
+          {set.load === null ? <span className="muted"><span aria-hidden="true">—</span><span className="sr-only">Unweighted</span></span>
+            : <span>{loadInput(set.load)}<span className="sr-only"> {unit}</span></span>}
+          <span>{set.reps}<span className="sr-only"> {set.reps === 1 ? 'rep' : 'reps'}</span>
+            {set.warmup && <span className="set-kind">Warm-up</span>}
+          </span>
+        </>;
+        return <li key={set.id}>
+          {editing ? <details className="set-edit">
+            <summary className="set-grid">{values}<span className="set-edit-label">Edit</span></summary>
+            <ActionForm key={`${set.id}-${set.load}-${set.reps}-${set.warmup}`} action={correctSet.bind(null, workoutId, rowId, set.id, mode)}>
+              <div className="form-stack">
+                <div className="input-pair">
+                  <label className="field">Weight ({unit})<input name="load" inputMode="decimal" defaultValue={loadInput(set.load)} placeholder="—" /></label>
+                  <label className="field">Reps<input name="reps" inputMode="numeric" defaultValue={set.reps} required /></label>
+                </div>
+                <WarmupField defaultChecked={set.warmup} />
+                <div className="actions"><button className="button">Save set</button><button className="button subtle danger" name="remove" value="1" formNoValidate>Remove</button></div>
+              </div>
+            </ActionForm>
+          </details> : <div className="set-grid">{values}</div>}
+        </li>;
+      })}
+    </ol>
+  </div>;
 }
 
 function WorkoutNotes({ workout, mode }: { workout: Workout; mode: 'completed' | 'draft' }) {
@@ -59,7 +73,7 @@ export default async function WorkoutPage({ params, searchParams }: { params: Pr
   const available = draft ? store.exerciseList().filter((exercise) => !workout.exercises.some((row) => row.exerciseId === exercise.id)) : [];
   const unit = store.unit();
 
-  return <div className="page stack">
+  return <div className={`page stack${draft ? ' workout-page' : ''}`}>
     <Link className="back" href="/">‹ Workouts</Link>
     <div className="page-heading">
       <div><h1>{workoutName(workout)}</h1><div className="muted heading-detail">
@@ -68,29 +82,42 @@ export default async function WorkoutPage({ params, searchParams }: { params: Pr
       </div></div>
       {!draft && <Link className="button" href={editing ? `/workouts/${id}` : `/workouts/${id}?edit=1`}>{editing ? 'Done editing' : 'Edit workout'}</Link>}
     </div>
+    {draft && workout.exercises.length > 0 && <nav className="workout-jump" aria-label="Jump to an exercise">
+      <ul>
+        {workout.exercises.length > 1 && workout.exercises.map((exercise) =>
+          <li key={exercise.id}><a href={`#exercise-${exercise.id}`}>{exercise.name}</a></li>)}
+        <li><a className="jump-add" href="#add-exercise">Add exercise</a></li>
+      </ul>
+    </nav>}
     {editing ? <WorkoutNotes workout={workout} mode={mode} /> : workout.notes && <p className="preserve">{workout.notes}</p>}
 
     {workout.exercises.map((exercise, index) => {
       const reference = previous?.get(exercise.id);
       const lastNote = draft ? store.lastExerciseNote(exercise.exerciseId) : undefined;
-      return <section className="exercise-section stack" key={exercise.id} id={`exercise-${exercise.id}`}>
+      const log = <SetList sets={exercise.sets} workoutId={id} rowId={exercise.id} mode={mode} editing={editing} unit={unit} />;
+      return <section className="exercise-section stack" key={exercise.id} id={`exercise-${exercise.id}`} tabIndex={-1}>
         <h2><Link href={`/exercises/${exercise.exerciseId}`}>{exercise.name}</Link></h2>
-        {draft && <div className="previous">
-          {reference ? <>
-            <Link href={`/workouts/${reference.id}`}>
-              {reference.fromType ? `Last ${reference.typeName} workout` : `Last time · ${workoutName(reference)}`}</Link>
-            <span className="muted"> · {displayDate(reference.workoutDate, true)}</span>
-            <p>{reference.sets.map((set) => setLabel(set, unit)).join(' · ')}</p>
-          </> : <p className="muted">No previous sets</p>}
-        </div>}
-        {lastNote?.notes && <div className="previous">
-          <Link href={`/workouts/${lastNote.id}`}>Last exercise note</Link>
-          <span className="muted"> · {displayDate(lastNote.workoutDate, true)}</span>
-          <p className="preserve">{lastNote.notes}</p>
-        </div>}
-        <SetList sets={exercise.sets} workoutId={id} rowId={exercise.id} mode={mode} editing={editing} unit={unit} />
         {draft && <SetEntry action={addSet.bind(null, id, exercise.id)} initialId={randomUUID()}
           seed={exercise.sets.at(-1) ?? reference?.sets[0]} unit={unit} repsByLoad={store.repsByLoad(exercise.exerciseId)} />}
+        {draft ? <div className="exercise-comparison">
+          <div className="exercise-reference">
+            {reference ? <div>
+              <Link href={`/workouts/${reference.id}`}>
+                {reference.fromType ? `Last ${reference.typeName} workout` : `Last time · ${workoutName(reference)}`}</Link>
+              <span className="muted"> · {displayDate(reference.workoutDate, true)}</span>
+              <p>{reference.sets.map((set) => setLabel(set, unit)).join(' · ')}</p>
+            </div> : <p className="muted">No previous sets</p>}
+            {lastNote?.notes && <div>
+              <Link href={`/workouts/${lastNote.id}`}>Last exercise note</Link>
+              <span className="muted"> · {displayDate(lastNote.workoutDate, true)}</span>
+              <p className="preserve">{lastNote.notes}</p>
+            </div>}
+          </div>
+          <div className="exercise-today">
+            <h3>Today’s sets</h3>
+            {log}
+          </div>
+        </div> : log}
         {editing ? <details className="disclosure exercise-options">
           <summary>{draft ? 'Exercise notes and order' : 'Exercise notes'}</summary>
           <ActionForm saved action={saveExerciseNotes.bind(null, id, exercise.id, mode)}>
@@ -113,7 +140,7 @@ export default async function WorkoutPage({ params, searchParams }: { params: Pr
     })}
 
     {draft && <>
-      <section className="exercise-section stack">
+      <section className="exercise-section stack" id="add-exercise" tabIndex={-1}>
         <h2>Add exercise</h2>
         <ExerciseSearch exercises={available} action={addExercise.bind(null, id)} />
       </section>

@@ -8,10 +8,12 @@ import type { RepsByLoad } from '@/lib/store';
 
 export type FormAction = (state: FormResult, data: FormData) => Promise<FormResult>;
 
-export function Feedback({ state, saved = false }: { state: FormResult; saved?: boolean }) {
-  if (state.error) return <p className="feedback error" role="alert">{state.error}</p>;
-  if (saved && state.ok) return <p className="feedback muted" role="status">Saved.</p>;
-  return null;
+function Feedback({ state, saved, pending }: { state: FormResult; saved?: boolean; pending: boolean }) {
+  const error = !pending && state.error;
+  const message = pending ? 'Saving…' : error || (saved && state.ok ? 'Saved.' : '');
+  if (!saved && !message) return null;
+  return <p className={`feedback ${error ? 'error' : 'muted'}${saved ? ' feedback-slot' : ''}`}
+    role={error ? 'alert' : 'status'} aria-atomic="true">{message}</p>;
 }
 
 export function ActionForm({ action, children, confirm, className, saved }: {
@@ -29,8 +31,7 @@ export function ActionForm({ action, children, confirm, className, saved }: {
       <fieldset disabled={pending}>
         {children}
       </fieldset>
-      {pending && <p className="feedback muted" role="status">Saving…</p>}
-      <Feedback state={state} saved={saved && !pending} />
+      <Feedback state={state} saved={saved} pending={pending} />
     </form>
   );
 }
@@ -87,13 +88,15 @@ export function SetEntry({ action, initialId, seed, unit, repsByLoad }: {
           <label htmlFor={`${fields}-reps`}>Reps</label>
           <input id={`${fields}-reps`} name="reps" inputMode="numeric" autoComplete="off" value={reps} onChange={(event) => setReps(event.target.value)} required />
         </div>
-        <button className="button primary" type="submit">{pending ? 'Saving…' : 'Add set'}</button>
+        <button className="button primary" type="submit">Add set</button>
         <WarmupField checked={warmup} onChange={setWarmup} />
       </fieldset>
-      <div aria-live="polite">
-        {comparison && <p className="feedback muted">At {loadInput(currentLoad ?? null)} {unit} · Last time {repLabel(comparison.lastReps)} · Best {repLabel(comparison.bestReps)}</p>}
+      <div className="set-entry-meta">
+        <Feedback state={state} saved pending={pending} />
+        {Object.keys(repsByLoad).length > 0 && <p className="feedback muted" aria-live="polite">
+          {comparison && <>At {loadInput(currentLoad ?? null)} {unit} · Last time {repLabel(comparison.lastReps)} · Best {repLabel(comparison.bestReps)}</>}
+        </p>}
       </div>
-      <Feedback state={state} saved={!pending} />
     </form>
   );
 }
