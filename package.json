@@ -1,0 +1,37 @@
+{
+  "name": "workout-log",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "node scripts/database.mjs migrate && next dev",
+    "build": "next build",
+    "start": "node scripts/database.mjs migrate && next start",
+    "lint": "eslint .",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "node --disable-warning=ExperimentalWarning --import tsx --test tests/*.test.ts",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "node scripts/database.mjs migrate",
+    "db:backup": "node scripts/database.mjs backup"
+  },
+  "engines": { "node": ">=26.14.0 <27" },
+  "dependencies": {
+    "better-sqlite3": "13.2.0",
+    "drizzle-orm": "0.45.4",
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "9.6.0",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "drizzle-kit": "0.31.11",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.1",
+    "tsx": "4.22.0",
+    "typescript": "6.0.3"
+  }
+}

@@ -1,0 +1,20 @@
+services:
+  workout-log:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${WORKOUT_PORT:-3000}:3000"
+    environment:
+      DATABASE_PATH: /app/data/workouts.sqlite
+      TZ: ${TZ:-America/New_York}
+      WORKOUT_UNIT: ${WORKOUT_UNIT:-lb}
+    volumes:
+      - workout-data:/app/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 4s
+      retries: 3
+      start_period: 15s
+volumes:
+  workout-data:
