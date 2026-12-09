@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { getStore } from '@/lib/db';
-import { bestSet, displayDate, setLabel, workingSetStats, workoutName } from '@/lib/format';
+import { bestSet, displayDate, plateSetupLabel, setLabel, workingSetStats, workoutName } from '@/lib/format';
 
 type Point = { id: string; date: string; value: number | null; detail: string };
 
@@ -90,6 +90,9 @@ export default async function ExercisePage({ params, searchParams }: { params: P
         <ul className="list dated-list">{sessions.map((session) => <li key={session.id}>
           <Link href={`/workouts/${session.id}`}>
             <div><strong>{workoutName(session)}</strong><span className="row-detail">{session.sets.map((set) => setLabel(set, unit)).join(' · ')}</span>
+              {session.sets.map((set, index) => set.plateSetup && <span key={set.id} className="row-detail muted">
+                Set {index + 1} · {plateSetupLabel(set.plateSetup, unit)}
+              </span>)}
               <span className="muted row-detail">{session.hasWorkingSets ? `${session.reps} working reps` : 'Warm-up sets only'}</span></div>
             <time className="muted" dateTime={session.workoutDate}>{displayDate(session.workoutDate)}</time>
           </Link>

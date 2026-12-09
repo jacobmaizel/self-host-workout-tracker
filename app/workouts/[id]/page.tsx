@@ -2,11 +2,12 @@ import { randomUUID } from 'node:crypto';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
-import { addExercise, addSet, arrangeExercise, correctSet, endWorkout, saveExerciseNotes, saveWorkoutNotes } from '@/app/actions';
+import { addExercise, addSet, arrangeExercise, correctSet, endWorkout, saveExerciseNotes, saveExerciseRest, saveWorkoutNotes } from '@/app/actions';
 import { ExerciseSearch } from '@/components/exercise-search';
 import { ActionForm, SetCorrection, SetEntry } from '@/components/forms';
+import { RestTimer } from '@/components/rest-timer';
 import { getStore } from '@/lib/db';
-import { displayDate, loadInput, setLabel, workoutName } from '@/lib/format';
+import { displayDate, loadInput, plateSetupLabel, setLabel, workoutName } from '@/lib/format';
 import type { LoggedSet, Unit, Workout } from '@/lib/store';
 
 function SetList({ sets, workoutId, rowId, mode, editing, unit }: {
@@ -27,12 +28,13 @@ function SetList({ sets, workoutId, rowId, mode, editing, unit }: {
             {set.warmup && <span className="set-kind">Warm-up</span>}
           </span>
         </>;
+        const breakdown = set.plateSetup && <span className="set-plates muted">{plateSetupLabel(set.plateSetup, unit)}</span>;
         return <li key={set.id}>
           {editing ? <details className="set-edit">
-            <summary className="set-grid">{values}<span className="set-edit-label">Edit</span></summary>
-            <SetCorrection key={`${set.id}-${set.load}-${set.reps}-${set.warmup}`} set={set} unit={unit}
+            <summary className="set-grid">{values}<span className="set-edit-label">Edit</span>{breakdown}</summary>
+            <SetCorrection key={JSON.stringify([set.id, set.load, set.reps, set.warmup, set.plateSetup])} set={set} unit={unit}
               action={correctSet.bind(null, workoutId, rowId, set.id, mode)} />
-          </details> : <div className="set-grid">{values}</div>}
+          </details> : <div className="set-grid">{values}{breakdown}</div>}
         </li>;
       })}
     </ol>
@@ -93,8 +95,13 @@ export default async function WorkoutPage({ params, searchParams }: { params: Pr
           <h2><Link href={`/exercises/${exercise.exerciseId}`}>{exercise.name}</Link></h2>
         </div>
         {draft ? <div className="panel-body exercise-comparison">
-          <SetEntry action={addSet.bind(null, id, exercise.id)} initialId={randomUUID()}
-            seed={exercise.sets.at(-1) ?? reference?.sets[0]} unit={unit} repsByLoad={store.repsByLoad(exercise.exerciseId)} />
+          <div className="exercise-entry">
+            <SetEntry action={addSet.bind(null, id, exercise.id)} initialId={randomUUID()}
+              seed={exercise.sets.at(-1) ?? reference?.sets[0]}
+              defaultPlates={exercise.sets.findLast((set) => set.plateSetup)?.plateSetup ?? store.lastPlateSetup(exercise.exerciseId)}
+              unit={unit} repsByLoad={store.repsByLoad(exercise.exerciseId)} />
+            <RestTimer exercise={exercise.name} seconds={exercise.restSeconds} saveDuration={saveExerciseRest.bind(null, id, exercise.id)} />
+          </div>
           <div className="exercise-reference">
             {reference ? <div>
               <Link href={`/workouts/${reference.id}`}>

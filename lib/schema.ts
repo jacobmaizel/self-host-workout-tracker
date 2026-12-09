@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { check, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import type { PlateSetup } from './format';
 
 export const workoutTypes = sqliteTable('workout_types', {
   id: text().primaryKey().notNull(),
@@ -26,6 +27,7 @@ export const exercises = sqliteTable('exercises', {
   id: text().primaryKey().notNull(),
   name: text().notNull(),
   normalizedName: text('normalized_name').notNull().unique(),
+  restSeconds: integer('rest_seconds').notNull().default(90),
 });
 
 export const workoutExercises = sqliteTable('workout_exercises', {
@@ -47,6 +49,7 @@ export const sets = sqliteTable('sets', {
   position: integer().notNull(),
   reps: integer().notNull(),
   load: integer(),
+  plateSetup: text('plate_setup', { mode: 'json' }).$type<PlateSetup>(),
   warmup: integer({ mode: 'boolean' }).notNull().default(false),
 }, (table) => [
   uniqueIndex('set_position').on(table.workoutExerciseId, table.position),

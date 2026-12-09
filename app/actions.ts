@@ -5,10 +5,11 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { getStore } from '@/lib/db';
-import { date, id, name, notes, setFields, WorkoutError } from '@/lib/validation';
+import type { PlateSetup } from '@/lib/format';
+import { date, id, name, notes, restDuration, setFields, WorkoutError } from '@/lib/validation';
 
 export type FormResult = { ok?: boolean; error?: string };
-export type SetResult = FormResult & { saved?: { reps: number; load: number | null; warmup: boolean; nextId: string } };
+export type SetResult = FormResult & { saved?: { reps: number; load: number | null; plateSetup: PlateSetup | null; warmup: boolean; nextId: string } };
 
 const modeSchema = z.enum(['draft', 'completed']);
 
@@ -70,14 +71,17 @@ export async function addExercise(workoutId: string, _state: FormResult, form: F
 }
 
 function setValues(form: FormData) {
-  return { ...parse(setFields, { reps: field(form, 'reps'), load: field(form, 'load') }), warmup: field(form, 'warmup') === 'on' };
+  return {
+    ...parse(setFields, { reps: field(form, 'reps'), load: field(form, 'load'), plateSetup: field(form, 'plateSetup') }),
+    warmup: field(form, 'warmup') === 'on',
+  };
 }
 
 export async function addSet(workoutId: string, rowId: string, _state: SetResult, form: FormData): Promise<SetResult> {
   return attempt(() => {
     const saved = getStore().addSet(parse(id, workoutId), parse(id, rowId), parse(id, field(form, 'submissionId')), setValues(form));
     refreshWorkout(workoutId);
-    return { ok: true, saved: { reps: saved.reps, load: saved.load, warmup: saved.warmup, nextId: randomUUID() } };
+    return { ok: true, saved: { reps: saved.reps, load: saved.load, plateSetup: saved.plateSetup, warmup: saved.warmup, nextId: randomUUID() } };
   });
 }
 
@@ -106,6 +110,14 @@ export async function saveExerciseNotes(workoutId: string, rowId: string, mode: 
   return attempt(() => {
     getStore().changeExerciseNotes(parse(id, workoutId), parse(id, rowId), parse(modeSchema, mode), parse(notes, field(form, 'notes')));
     refreshWorkout(workoutId);
+    return { ok: true };
+  });
+}
+
+export async function saveExerciseRest(workoutId: string, rowId: string, _state: FormResult, form: FormData): Promise<FormResult> {
+  return attempt(() => {
+    getStore().changeExerciseRest(parse(id, workoutId), parse(id, rowId), parse(restDuration, field(form, 'restSeconds')));
+    revalidatePath(`/workouts/${workoutId}`);
     return { ok: true };
   });
 }

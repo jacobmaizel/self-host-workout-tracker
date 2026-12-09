@@ -3,7 +3,7 @@
 import { useActionState, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { FormResult, SetResult } from '@/app/actions';
-import { loadInput, parseLoad, repLabel } from '@/lib/format';
+import { loadInput, parseLoad, plateSetupLabel, repLabel, type PlateSetup } from '@/lib/format';
 import type { RepsByLoad, Unit } from '@/lib/store';
 import { PlateCalculator } from './plate-calculator';
 
@@ -37,7 +37,7 @@ export function ActionForm({ action, children, confirm, className, saved }: {
   );
 }
 
-type SetSeed = { load: number | null; reps: number; warmup: boolean };
+type SetSeed = { load: number | null; reps: number; warmup: boolean; plateSetup: PlateSetup | null };
 
 function WarmupField({ defaultChecked, checked, onChange }: {
   defaultChecked?: boolean;
@@ -50,17 +50,25 @@ function WarmupField({ defaultChecked, checked, onChange }: {
 
 export function SetCorrection({ action, set, unit }: { action: FormAction; set: SetSeed; unit: Unit }) {
   const [load, setLoad] = useState(loadInput(set.load));
+  const [plateSetup, setPlateSetup] = useState(set.plateSetup);
   return <ActionForm action={action}>
+    <input type="hidden" name="plateSetup" value={plateSetup ? JSON.stringify(plateSetup) : ''} />
     <div className="form-stack">
       <div className="input-pair">
         <label className="field">Weight ({unit})
-          <input name="load" inputMode="decimal" value={load} placeholder="—" onChange={(event) => setLoad(event.target.value)} />
+          <input name="load" inputMode="decimal" value={load} placeholder="—" onChange={(event) => {
+            setLoad(event.target.value);
+            setPlateSetup(null);
+          }} />
         </label>
         <label className="field">Reps<input name="reps" inputMode="numeric" defaultValue={set.reps} required /></label>
       </div>
       <div className="actions">
         <WarmupField defaultChecked={set.warmup} />
-        <PlateCalculator unit={unit} onApply={setLoad} />
+        <PlateCalculator unit={unit} initialSetup={set.plateSetup} onApply={(setup, total) => {
+          setPlateSetup(setup);
+          setLoad(loadInput(total));
+        }} />
       </div>
       <div className="actions">
         <button className="button">Save set</button>
@@ -70,16 +78,18 @@ export function SetCorrection({ action, set, unit }: { action: FormAction; set: 
   </ActionForm>;
 }
 
-export function SetEntry({ action, initialId, seed, unit, repsByLoad }: {
+export function SetEntry({ action, initialId, seed, defaultPlates, unit, repsByLoad }: {
   action: (state: SetResult, data: FormData) => Promise<SetResult>;
   initialId: string;
   seed?: SetSeed;
+  defaultPlates?: PlateSetup | null;
   unit: Unit;
   repsByLoad: RepsByLoad;
 }) {
   const submissionId = useRef(initialId);
   const fields = useId();
   const [load, setLoad] = useState(seed ? loadInput(seed.load) : '');
+  const [plateSetup, setPlateSetup] = useState(seed?.plateSetup ?? null);
   const [reps, setReps] = useState(seed ? String(seed.reps) : '');
   const [warmup, setWarmup] = useState(seed?.warmup ?? false);
   const currentLoad = parseLoad(load);
@@ -92,6 +102,7 @@ export function SetEntry({ action, initialId, seed, unit, repsByLoad }: {
         // Keep the same ID through failed responses. The next logical set gets a fresh ID.
         submissionId.current = result.saved.nextId;
         setLoad(loadInput(result.saved.load));
+        setPlateSetup(result.saved.plateSetup);
         setReps(String(result.saved.reps));
         setWarmup(result.saved.warmup);
       }
@@ -103,9 +114,13 @@ export function SetEntry({ action, initialId, seed, unit, repsByLoad }: {
   return (
     <form action={submit} className="set-form">
       <fieldset className="set-entry" disabled={pending}>
+        <input type="hidden" name="plateSetup" value={plateSetup ? JSON.stringify(plateSetup) : ''} />
         <div className="field">
           <label htmlFor={`${fields}-weight`}>Weight ({unit})</label>
-          <input id={`${fields}-weight`} name="load" inputMode="decimal" autoComplete="off" placeholder="—" value={load} onChange={(event) => setLoad(event.target.value)} />
+          <input id={`${fields}-weight`} name="load" inputMode="decimal" autoComplete="off" placeholder="—" value={load} onChange={(event) => {
+            setLoad(event.target.value);
+            setPlateSetup(null);
+          }} />
         </div>
         <div className="field">
           <label htmlFor={`${fields}-reps`}>Reps</label>
@@ -114,11 +129,15 @@ export function SetEntry({ action, initialId, seed, unit, repsByLoad }: {
         <button className="button primary" type="submit">Add set</button>
         <div className="set-entry-meta">
           <WarmupField checked={warmup} onChange={setWarmup} />
-          <PlateCalculator unit={unit} onApply={setLoad} />
+          <PlateCalculator unit={unit} initialSetup={defaultPlates} onApply={(setup, total) => {
+            setPlateSetup(setup);
+            setLoad(loadInput(total));
+          }} />
           {Object.keys(repsByLoad).length > 0 && <p className="comparison-hint muted" aria-live="polite">
             {comparison && <>At {loadInput(currentLoad ?? null)} {unit} · Last time {repLabel(comparison.lastReps)} · Best {repLabel(comparison.bestReps)}</>}
           </p>}
         </div>
+        {plateSetup && <p className="set-entry-plates muted">{plateSetupLabel(plateSetup, unit)}</p>}
       </fieldset>
       <Feedback state={state} saved pending={pending} />
     </form>

@@ -19,18 +19,35 @@ export function parseLoad(input: string) {
   return Math.round(Number(value.replace(',', '.')) * 100);
 }
 
-export function plateLoad(barWeight: string, platesPerSide: string): number | undefined {
-  const bar = parseLoad(barWeight);
-  if (bar == null) return undefined;
-  let total = bar;
-  if (platesPerSide.trim()) {
-    for (const input of platesPerSide.split('+')) {
-      const plate = parseLoad(input);
-      if (!plate) return undefined;
-      total += 2 * plate;
+export type PlateSetup = { bar: number; plates: { weight: number; count: number }[] };
+
+export function parsePlates(input: string): PlateSetup['plates'] | undefined {
+  const counts = new Map<number, number>();
+  if (input.trim()) {
+    for (const entry of input.split('+')) {
+      const match = entry.trim().match(/^(?:(\d+)\s*[x×]\s*)?(.+)$/i);
+      if (!match) return undefined;
+      const count = match[1] ? Number(match[1]) : 1;
+      const weight = parseLoad(match[2]);
+      if (!weight || !Number.isSafeInteger(count) || count < 1) return undefined;
+      counts.set(weight, (counts.get(weight) ?? 0) + count);
     }
   }
+  return [...counts].sort(([left], [right]) => right - left).map(([weight, count]) => ({ weight, count }));
+}
+
+export function plateLoad({ bar, plates }: PlateSetup): number | undefined {
+  const total = plates.reduce((sum, { weight, count }) => sum + 2 * weight * count, bar);
   return parseLoad(loadInput(total)) ?? undefined;
+}
+
+export function plateInput(plates: PlateSetup['plates']) {
+  return plates.map(({ weight, count }) => count === 1 ? loadInput(weight) : `${count} × ${loadInput(weight)}`).join(' + ');
+}
+
+export function plateSetupLabel(setup: PlateSetup, unit: string) {
+  const bar = `${loadInput(setup.bar)} ${unit} bar`;
+  return setup.plates.length ? `${bar} · ${plateInput(setup.plates)} ${unit} per side` : bar;
 }
 
 export function repLabel(reps: number) {

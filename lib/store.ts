@@ -15,7 +15,7 @@ const summary = {
 
 export type LoggedSet = typeof sets.$inferSelect;
 export type Unit = 'lb' | 'kg';
-type SetInput = Pick<LoggedSet, 'reps' | 'load' | 'warmup'>;
+type SetInput = Pick<LoggedSet, 'reps' | 'load' | 'warmup'> & Partial<Pick<LoggedSet, 'plateSetup'>>;
 type EditMode = 'draft' | 'completed';
 export type RepsByLoad = Partial<Record<number, { lastReps: number; bestReps: number }>>;
 
@@ -35,7 +35,7 @@ export function createStore(sqlite: Database.Database, timeZone = process.env.TZ
   }
 
   function exerciseRows(workoutId: string) {
-    return db.select({ ...getTableColumns(workoutExercises), name: exercises.name }).from(workoutExercises)
+    return db.select({ ...getTableColumns(workoutExercises), name: exercises.name, restSeconds: exercises.restSeconds }).from(workoutExercises)
       .innerJoin(exercises, eq(workoutExercises.exerciseId, exercises.id))
       .where(eq(workoutExercises.workoutId, workoutId)).orderBy(asc(workoutExercises.position)).all();
   }
@@ -135,6 +135,13 @@ export function createStore(sqlite: Database.Database, timeZone = process.env.TZ
     previousFor,
     exerciseRecord,
     exerciseHistory,
+    lastPlateSetup(exerciseId: string) {
+      return db.select({ setup: sets.plateSetup }).from(sets)
+        .innerJoin(workoutExercises, eq(workoutExercises.id, sets.workoutExerciseId))
+        .innerJoin(workouts, eq(workouts.id, workoutExercises.workoutId))
+        .where(and(eq(workoutExercises.exerciseId, exerciseId), isNotNull(workouts.completedAt), isNotNull(sets.plateSetup)))
+        .orderBy(...historyOrder, desc(sets.position)).get()?.setup;
+    },
     lastExerciseNote(exerciseId: string) {
       return db.select({ ...summary, notes: workoutExercises.notes }).from(workoutExercises)
         .innerJoin(workouts, eq(workoutExercises.workoutId, workouts.id))
@@ -251,7 +258,7 @@ export function createStore(sqlite: Database.Database, timeZone = process.env.TZ
           throw new WorkoutError('This set no longer exists.');
         }
         if (values) {
-          db.update(sets).set(values).where(eq(sets.id, setId)).run();
+          db.update(sets).set({ ...values, plateSetup: values.plateSetup ?? null }).where(eq(sets.id, setId)).run();
         } else {
           if (mode === 'completed') {
             const total = db.select({ count: sql<number>`count(*)` }).from(sets)
@@ -278,6 +285,13 @@ export function createStore(sqlite: Database.Database, timeZone = process.env.TZ
         assertMode(workoutId, mode);
         assertMember(workoutId, rowId);
         db.update(workoutExercises).set({ notes: notes || null }).where(eq(workoutExercises.id, rowId)).run();
+      });
+    },
+    changeExerciseRest(workoutId: string, rowId: string, seconds: number) {
+      return write(() => {
+        assertMode(workoutId, 'draft');
+        const { exerciseId } = assertMember(workoutId, rowId);
+        db.update(exercises).set({ restSeconds: seconds }).where(eq(exercises.id, exerciseId)).run();
       });
     },
     arrangeExercise(workoutId: string, rowId: string, move: 'up' | 'down' | 'remove') {

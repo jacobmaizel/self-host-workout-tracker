@@ -4,9 +4,9 @@ import { test, type TestContext } from 'node:test';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { openDatabase } from '../scripts/sqlite.mjs';
-import { bestSet, loadInput, plateLoad, workingSetStats, workoutName } from '../lib/format';
+import { bestSet, loadInput, parsePlates, plateLoad, plateSetupLabel, workingSetStats, workoutName } from '../lib/format';
 import { createStore } from '../lib/store';
-import { setFields } from '../lib/validation';
+import { restDuration, setFields } from '../lib/validation';
 
 function setup(context: TestContext) {
   const sqlite = openDatabase(':memory:');
@@ -108,20 +108,65 @@ test('set input distinguishes unweighted, zero and fractional loads', () => {
 });
 
 test('plate entry counts the bar once and each plate twice', () => {
-  const total = plateLoad('45', '45 + 10');
+  const plates = parsePlates('45 + 10');
+  assert.ok(plates);
+  const setup = { bar: 4500, plates };
+  const total = plateLoad(setup);
   assert.equal(total, 15500);
-  assert.equal(setFields.parse({ load: loadInput(total), reps: '5' }).load, 15500);
-  assert.equal(plateLoad('20', '20 + 20 + 1,25'), 10250);
-  assert.equal(plateLoad('45', ''), 4500);
-  assert.equal(plateLoad('0', '2.5'), 500);
+  assert.deepEqual(setFields.parse({ load: loadInput(total), reps: '5', plateSetup: JSON.stringify(setup) }),
+    { load: 15500, reps: 5, plateSetup: setup });
+  assert.equal(plateSetupLabel(setup, 'lb'), '45 lb bar · 45 + 10 lb per side');
+  assert.deepEqual(parsePlates('20 + 1,25 + 20'), parsePlates('2 × 20 + 1.25'));
+  assert.deepEqual(parsePlates(''), []);
+  assert.equal(plateLoad({ bar: 4500, plates: [] }), 4500);
+  assert.equal(plateLoad({ bar: 0, plates: [{ weight: 250, count: 1 }] }), 500);
 });
 
-test('plate entry rejects missing, invalid or out-of-range weights', () => {
-  assert.equal(plateLoad('', '45'), undefined);
-  assert.equal(plateLoad('45', '45 +'), undefined);
-  assert.equal(plateLoad('45', '0'), undefined);
-  assert.equal(plateLoad('45', '-10'), undefined);
-  assert.equal(plateLoad('99999.99', '0.01'), undefined);
+test('plate entry rejects malformed, mismatched and out-of-range weights', () => {
+  assert.equal(parsePlates('45 +'), undefined);
+  assert.equal(parsePlates('0'), undefined);
+  assert.equal(parsePlates('-10'), undefined);
+  assert.equal(parsePlates('0 × 45'), undefined);
+  assert.equal(plateLoad({ bar: 9999999, plates: [{ weight: 1, count: 1 }] }), undefined);
+  assert.equal(setFields.safeParse({ load: '45', reps: '5', plateSetup: '{' }).success, false);
+  assert.equal(setFields.safeParse({ load: '45', reps: '5', plateSetup: JSON.stringify({
+    bar: 4500, plates: [{ weight: 4500, count: 1 }],
+  }) }).success, false);
+});
+
+test('plate history survives set retries and remembers the latest recorded setup per exercise', (context) => {
+  const { store } = setup(context);
+  const workout = store.start(date('2026-12-01'));
+  const row = store.addExercise(workout, { name: 'Bench press' });
+  const exercise = store.exerciseList()[0];
+  const plateSetup = { bar: 4500, plates: [{ weight: 4500, count: 1 }, { weight: 1000, count: 1 }] };
+  const id = randomUUID();
+  const saved = store.addSet(workout, row, id, { load: 15500, reps: 5, warmup: false, plateSetup });
+  assert.deepEqual(store.addSet(workout, row, id, { load: 13500, reps: 5, warmup: false }), saved);
+  store.addSet(workout, row, randomUUID(), { load: 16500, reps: 5, warmup: false });
+  store.finish(workout);
+  assert.deepEqual(store.lastPlateSetup(exercise.id), plateSetup);
+  assert.deepEqual(store.exerciseHistory(exercise.id)[0].sets[0].plateSetup, plateSetup);
+  store.correctSet(workout, row, id, 'completed', { load: 15500, reps: 6, warmup: false, plateSetup });
+  assert.deepEqual(store.lastPlateSetup(exercise.id), plateSetup);
+  store.correctSet(workout, row, id, 'completed', { load: 14500, reps: 6, warmup: false });
+  assert.equal(store.lastPlateSetup(exercise.id), undefined);
+});
+
+test('rest duration persists for its exercise across workouts', (context) => {
+  const { store } = setup(context);
+  const workout = store.start(date('2026-12-01'));
+  const bench = store.addExercise(workout, { name: 'Bench press' });
+  store.addExercise(workout, { name: 'Row' });
+  store.changeExerciseRest(workout, bench, restDuration.parse('75'));
+  assert.deepEqual(store.workout(workout)?.exercises.map((row) => row.restSeconds), [75, 90]);
+  store.addSet(workout, bench, randomUUID(), { load: 13500, reps: 5, warmup: false });
+  store.finish(workout);
+  const next = store.start(date('2026-12-02'));
+  store.addExercise(next, { name: 'Bench press' });
+  assert.equal(store.workout(next)?.exercises[0].restSeconds, 75);
+  assert.equal(restDuration.safeParse('0').success, false);
+  assert.equal(restDuration.safeParse('3601').success, false);
 });
 
 test('weight comparisons and progression use completed working sets and keep the last exercise note', (context) => {

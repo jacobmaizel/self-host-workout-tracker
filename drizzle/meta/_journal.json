@@ -15,6 +15,13 @@
       "when": 1796684225962,
       "tag": "0001_warmup_sets",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796852777173,
+      "tag": "0002_plate_setups_and_rest",
+      "breakpoints": true
     }
   ]
 }
