@@ -4,7 +4,8 @@ import { useActionState, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { FormResult, SetResult } from '@/app/actions';
 import { loadInput, parseLoad, repLabel } from '@/lib/format';
-import type { RepsByLoad } from '@/lib/store';
+import type { RepsByLoad, Unit } from '@/lib/store';
+import { PlateCalculator } from './plate-calculator';
 
 export type FormAction = (state: FormResult, data: FormData) => Promise<FormResult>;
 
@@ -12,7 +13,7 @@ function Feedback({ state, saved, pending }: { state: FormResult; saved?: boolea
   const error = !pending && state.error;
   const message = pending ? 'Saving…' : error || (saved && state.ok ? 'Saved.' : '');
   if (!saved && !message) return null;
-  return <p className={`feedback ${error ? 'error' : 'muted'}${saved ? ' feedback-slot' : ''}`}
+  return <p className={`feedback ${error ? 'error' : 'muted'}`}
     role={error ? 'alert' : 'status'} aria-atomic="true">{message}</p>;
 }
 
@@ -38,7 +39,7 @@ export function ActionForm({ action, children, confirm, className, saved }: {
 
 type SetSeed = { load: number | null; reps: number; warmup: boolean };
 
-export function WarmupField({ defaultChecked, checked, onChange }: {
+function WarmupField({ defaultChecked, checked, onChange }: {
   defaultChecked?: boolean;
   checked?: boolean;
   onChange?: (checked: boolean) => void;
@@ -47,11 +48,33 @@ export function WarmupField({ defaultChecked, checked, onChange }: {
     defaultChecked={defaultChecked} checked={checked} onChange={onChange && ((event) => onChange(event.target.checked))} /> Warm-up set</label>;
 }
 
+export function SetCorrection({ action, set, unit }: { action: FormAction; set: SetSeed; unit: Unit }) {
+  const [load, setLoad] = useState(loadInput(set.load));
+  return <ActionForm action={action}>
+    <div className="form-stack">
+      <div className="input-pair">
+        <label className="field">Weight ({unit})
+          <input name="load" inputMode="decimal" value={load} placeholder="—" onChange={(event) => setLoad(event.target.value)} />
+        </label>
+        <label className="field">Reps<input name="reps" inputMode="numeric" defaultValue={set.reps} required /></label>
+      </div>
+      <div className="actions">
+        <WarmupField defaultChecked={set.warmup} />
+        <PlateCalculator unit={unit} onApply={setLoad} />
+      </div>
+      <div className="actions">
+        <button className="button">Save set</button>
+        <button className="button subtle danger" name="remove" value="1" formNoValidate>Remove</button>
+      </div>
+    </div>
+  </ActionForm>;
+}
+
 export function SetEntry({ action, initialId, seed, unit, repsByLoad }: {
   action: (state: SetResult, data: FormData) => Promise<SetResult>;
   initialId: string;
   seed?: SetSeed;
-  unit: string;
+  unit: Unit;
   repsByLoad: RepsByLoad;
 }) {
   const submissionId = useRef(initialId);
@@ -78,7 +101,7 @@ export function SetEntry({ action, initialId, seed, unit, repsByLoad }: {
     }
   }, {});
   return (
-    <form action={submit}>
+    <form action={submit} className="set-form">
       <fieldset className="set-entry" disabled={pending}>
         <div className="field">
           <label htmlFor={`${fields}-weight`}>Weight ({unit})</label>
@@ -89,14 +112,15 @@ export function SetEntry({ action, initialId, seed, unit, repsByLoad }: {
           <input id={`${fields}-reps`} name="reps" inputMode="numeric" autoComplete="off" value={reps} onChange={(event) => setReps(event.target.value)} required />
         </div>
         <button className="button primary" type="submit">Add set</button>
-        <WarmupField checked={warmup} onChange={setWarmup} />
+        <div className="set-entry-meta">
+          <WarmupField checked={warmup} onChange={setWarmup} />
+          <PlateCalculator unit={unit} onApply={setLoad} />
+          {Object.keys(repsByLoad).length > 0 && <p className="comparison-hint muted" aria-live="polite">
+            {comparison && <>At {loadInput(currentLoad ?? null)} {unit} · Last time {repLabel(comparison.lastReps)} · Best {repLabel(comparison.bestReps)}</>}
+          </p>}
+        </div>
       </fieldset>
-      <div className="set-entry-meta">
-        <Feedback state={state} saved pending={pending} />
-        {Object.keys(repsByLoad).length > 0 && <p className="feedback muted" aria-live="polite">
-          {comparison && <>At {loadInput(currentLoad ?? null)} {unit} · Last time {repLabel(comparison.lastReps)} · Best {repLabel(comparison.bestReps)}</>}
-        </p>}
-      </div>
+      <Feedback state={state} saved pending={pending} />
     </form>
   );
 }

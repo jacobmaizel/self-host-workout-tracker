@@ -28,7 +28,7 @@ function Trend({ points, label, unit }: { points: Point[]; label: string; unit: 
 
   return <figure className="trend">
     <svg viewBox="0 0 458 188" role="img" aria-labelledby="chart-title chart-description">
-      <title id="chart-title">{label} ({unit}) by workout date</title>
+      <title id="chart-title">{`${label} (${unit}) by workout date`}</title>
       <desc id="chart-description">Exact values for each workout are listed in the session history.</desc>
       {ticks.map((value) => <g key={value}>
         <line className="chart-grid" x1="59" y1={y(value)} x2="440" y2={y(value)} />
@@ -37,7 +37,7 @@ function Trend({ points, label, unit }: { points: Point[]; label: string; unit: 
       <text className="chart-label" x="16" y="20">{unit}</text>
       {segments.map((segment, index) => <polyline className="chart-line" key={index} points={segment} />)}
       {points.map((point, index) => point.value === null ? null : <circle className="chart-point" key={point.id} cx={x(point, index)} cy={y(point.value)} r="4">
-        <title>{displayDate(point.date)} · {point.detail}</title>
+        <title>{`${displayDate(point.date)} · ${point.detail}`}</title>
       </circle>)}
       {uniqueDates.map((index) => <text className="chart-label" key={index} x={start === end ? 251 : x(points[index], index)} y="172" textAnchor="middle">
         {displayDate(points[index].date, true)}
@@ -62,28 +62,31 @@ export default async function ExercisePage({ params, searchParams }: { params: P
   return <div className="page stack">
     <Link className="back" href="/exercises">‹ Exercises</Link>
     <h1>{exercise.name}</h1>
-    {!latest ? <p className="empty muted">Progress will appear after you finish a workout with this exercise.</p> : <>
+    {!latest ? <p className="panel panel-body empty muted">Progress will appear after you finish a workout with this exercise.</p> : <>
       <dl className="stats">
         <div><dt>Last session · {displayDate(latest.workoutDate, true)}</dt><dd>{latest.sets.map((set) => setLabel(set, unit)).join(' · ')}</dd></div>
         {allTime && <div><dt>All-time heaviest set</dt><dd>{setLabel(allTime, unit)}</dd></div>}
       </dl>
-      <section className="stack exercise-section">
-        <div className="page-heading"><h2>Progress</h2>
-          {workingSessions.length > 0 && <div className="choices" aria-label="Progress metric">
+      <section className="panel">
+        <div className="panel-header"><div><h2>Progress</h2>{workingSessions.length > 0 && <p className="muted section-detail">Working sets only</p>}</div>
+          {workingSessions.length > 0 && <nav className="choices" aria-label="Progress metric">
             <Link className="button compact" href={`?metric=weight`} aria-current={!showReps ? 'page' : undefined}>Heaviest set</Link>
             <Link className="button compact" href={`?metric=reps`} aria-current={showReps ? 'page' : undefined}>Total reps</Link>
-          </div>}
+          </nav>}
         </div>
-        {workingSessions.length ? <>
-          <p className="muted">Working sets only</p>
-          <Trend points={workingSessions.toReversed().map((session) => ({ id: session.id, date: session.workoutDate,
-          value: showReps ? session.reps : session.best ? session.best.load / 100 : null,
-          detail: showReps ? `${session.reps} reps` : session.best ? setLabel(session.best, unit) : 'Unweighted',
-          }))} label={showReps ? 'Total reps' : 'Heaviest set'} unit={showReps ? 'reps' : unit} />
-        </> : <p className="muted">Log a working set to start tracking progress.</p>}
+        <div className="panel-body">
+          {workingSessions.length ? <Trend
+            points={workingSessions.toReversed().map((session) => ({
+              id: session.id, date: session.workoutDate,
+              value: showReps ? session.reps : session.best ? session.best.load / 100 : null,
+              detail: showReps ? `${session.reps} reps` : session.best ? setLabel(session.best, unit) : 'Unweighted',
+            }))}
+            label={showReps ? 'Total reps' : 'Heaviest set'} unit={showReps ? 'reps' : unit}
+          /> : <p className="muted">Log a working set to start tracking progress.</p>}
+        </div>
       </section>
-      <section className="stack exercise-section">
-        <h2>Session history</h2>
+      <section className="panel">
+        <div className="panel-header"><h2>Session history</h2></div>
         <ul className="list dated-list">{sessions.map((session) => <li key={session.id}>
           <Link href={`/workouts/${session.id}`}>
             <div><strong>{workoutName(session)}</strong><span className="row-detail">{session.sets.map((set) => setLabel(set, unit)).join(' · ')}</span>

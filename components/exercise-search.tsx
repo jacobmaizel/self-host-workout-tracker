@@ -13,10 +13,12 @@ export function ExerciseSearch({ exercises, action }: { exercises: Exercise[]; a
   const matches = exercises.filter((item) => item.name.toLowerCase().includes(normalized));
 
   return (
-    <div className="stack search">
-      <div className="field">
+    <div className={action ? 'stack search search-picker' : 'search search-library'}>
+      <div className="field search-field">
         <label htmlFor={searchId}>{action ? 'Find an exercise' : 'Search exercises'}</label>
-        <input id={searchId} type="search" value={query} autoComplete="off" maxLength={80} placeholder="e.g. Dumbbell curl" onChange={(event) => setQuery(event.target.value)} />
+        <div className="search-input">
+          <input id={searchId} type="search" value={query} autoComplete="off" maxLength={80} placeholder="e.g. Dumbbell curl" onChange={(event) => setQuery(event.target.value)} />
+        </div>
       </div>
       {action ? (
         <>
@@ -37,7 +39,7 @@ export function ExerciseSearch({ exercises, action }: { exercises: Exercise[]; a
         </>
       ) : (
         matches.length ? <ul className="list">{matches.map((item) => <li key={item.id}><Link href={`/exercises/${item.id}`}>{item.name}</Link></li>)}</ul>
-          : <p className="muted">{normalized ? 'No matching exercises.' : 'Exercises you add to workouts will appear here.'}</p>
+          : <p className="panel-body empty muted">{normalized ? 'No matching exercises.' : 'Exercises you add to workouts will appear here.'}</p>
       )}
     </div>
   );

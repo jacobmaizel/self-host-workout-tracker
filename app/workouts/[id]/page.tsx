@@ -4,15 +4,15 @@ import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { addExercise, addSet, arrangeExercise, correctSet, endWorkout, saveExerciseNotes, saveWorkoutNotes } from '@/app/actions';
 import { ExerciseSearch } from '@/components/exercise-search';
-import { ActionForm, SetEntry, WarmupField } from '@/components/forms';
+import { ActionForm, SetCorrection, SetEntry } from '@/components/forms';
 import { getStore } from '@/lib/db';
 import { displayDate, loadInput, setLabel, workoutName } from '@/lib/format';
-import type { LoggedSet, Workout } from '@/lib/store';
+import type { LoggedSet, Unit, Workout } from '@/lib/store';
 
 function SetList({ sets, workoutId, rowId, mode, editing, unit }: {
-  sets: LoggedSet[]; workoutId: string; rowId: string; mode: 'draft' | 'completed'; editing: boolean; unit: string;
+  sets: LoggedSet[]; workoutId: string; rowId: string; mode: 'draft' | 'completed'; editing: boolean; unit: Unit;
 }) {
-  if (!sets.length) return <p className="muted">No sets logged yet.</p>;
+  if (!sets.length) return <p className="empty-sets muted">No sets logged yet.</p>;
   return <div className="set-log" data-editable={editing || undefined}>
     <div className="set-grid set-head" aria-hidden="true">
       <span>Set</span><span>Weight ({unit})</span><span>Reps</span>
@@ -30,16 +30,8 @@ function SetList({ sets, workoutId, rowId, mode, editing, unit }: {
         return <li key={set.id}>
           {editing ? <details className="set-edit">
             <summary className="set-grid">{values}<span className="set-edit-label">Edit</span></summary>
-            <ActionForm key={`${set.id}-${set.load}-${set.reps}-${set.warmup}`} action={correctSet.bind(null, workoutId, rowId, set.id, mode)}>
-              <div className="form-stack">
-                <div className="input-pair">
-                  <label className="field">Weight ({unit})<input name="load" inputMode="decimal" defaultValue={loadInput(set.load)} placeholder="—" /></label>
-                  <label className="field">Reps<input name="reps" inputMode="numeric" defaultValue={set.reps} required /></label>
-                </div>
-                <WarmupField defaultChecked={set.warmup} />
-                <div className="actions"><button className="button">Save set</button><button className="button subtle danger" name="remove" value="1" formNoValidate>Remove</button></div>
-              </div>
-            </ActionForm>
+            <SetCorrection key={`${set.id}-${set.load}-${set.reps}-${set.warmup}`} set={set} unit={unit}
+              action={correctSet.bind(null, workoutId, rowId, set.id, mode)} />
           </details> : <div className="set-grid">{values}</div>}
         </li>;
       })}
@@ -78,7 +70,7 @@ export default async function WorkoutPage({ params, searchParams }: { params: Pr
     <div className="page-heading">
       <div><h1>{workoutName(workout)}</h1><div className="muted heading-detail">
         <time dateTime={workout.workoutDate}>{displayDate(workout.workoutDate)}</time>
-        {draft ? ' · In progress' : ''}
+        {draft && <span className="status-pill">In progress</span>}
       </div></div>
       {!draft && <Link className="button" href={editing ? `/workouts/${id}` : `/workouts/${id}?edit=1`}>{editing ? 'Done editing' : 'Edit workout'}</Link>}
     </div>
@@ -89,27 +81,30 @@ export default async function WorkoutPage({ params, searchParams }: { params: Pr
         <li><a className="jump-add" href="#add-exercise">Add exercise</a></li>
       </ul>
     </nav>}
-    {editing ? <WorkoutNotes workout={workout} mode={mode} /> : workout.notes && <p className="preserve">{workout.notes}</p>}
+    {!draft && (editing ? <WorkoutNotes workout={workout} mode={mode} />
+      : workout.notes && <p className="panel panel-body preserve">{workout.notes}</p>)}
 
     {workout.exercises.map((exercise, index) => {
       const reference = previous?.get(exercise.id);
       const lastNote = draft ? store.lastExerciseNote(exercise.exerciseId) : undefined;
       const log = <SetList sets={exercise.sets} workoutId={id} rowId={exercise.id} mode={mode} editing={editing} unit={unit} />;
-      return <section className="exercise-section stack" key={exercise.id} id={`exercise-${exercise.id}`} tabIndex={-1}>
-        <h2><Link href={`/exercises/${exercise.exerciseId}`}>{exercise.name}</Link></h2>
-        {draft && <SetEntry action={addSet.bind(null, id, exercise.id)} initialId={randomUUID()}
-          seed={exercise.sets.at(-1) ?? reference?.sets[0]} unit={unit} repsByLoad={store.repsByLoad(exercise.exerciseId)} />}
-        {draft ? <div className="exercise-comparison">
+      return <section className="panel exercise-section" key={exercise.id} id={`exercise-${exercise.id}`} tabIndex={-1}>
+        <div className="exercise-header">
+          <h2><Link href={`/exercises/${exercise.exerciseId}`}>{exercise.name}</Link></h2>
+        </div>
+        {draft ? <div className="panel-body exercise-comparison">
+          <SetEntry action={addSet.bind(null, id, exercise.id)} initialId={randomUUID()}
+            seed={exercise.sets.at(-1) ?? reference?.sets[0]} unit={unit} repsByLoad={store.repsByLoad(exercise.exerciseId)} />
           <div className="exercise-reference">
             {reference ? <div>
               <Link href={`/workouts/${reference.id}`}>
                 {reference.fromType ? `Last ${reference.typeName} workout` : `Last time · ${workoutName(reference)}`}</Link>
-              <span className="muted"> · {displayDate(reference.workoutDate, true)}</span>
-              <p>{reference.sets.map((set) => setLabel(set, unit)).join(' · ')}</p>
+              <time className="muted" dateTime={reference.workoutDate}> · {displayDate(reference.workoutDate, true)}</time>
+              <p className="reference-sets">{reference.sets.map((set) => setLabel(set, unit)).join(' · ')}</p>
             </div> : <p className="muted">No previous sets</p>}
             {lastNote?.notes && <div>
               <Link href={`/workouts/${lastNote.id}`}>Last exercise note</Link>
-              <span className="muted"> · {displayDate(lastNote.workoutDate, true)}</span>
+              <time className="muted" dateTime={lastNote.workoutDate}> · {displayDate(lastNote.workoutDate, true)}</time>
               <p className="preserve">{lastNote.notes}</p>
             </div>}
           </div>
@@ -117,7 +112,7 @@ export default async function WorkoutPage({ params, searchParams }: { params: Pr
             <h3>Today’s sets</h3>
             {log}
           </div>
-        </div> : log}
+        </div> : <div className="panel-body">{log}</div>}
         {editing ? <details className="disclosure exercise-options">
           <summary>{draft ? 'Exercise notes and order' : 'Exercise notes'}</summary>
           <ActionForm saved action={saveExerciseNotes.bind(null, id, exercise.id, mode)}>
@@ -135,15 +130,16 @@ export default async function WorkoutPage({ params, searchParams }: { params: Pr
               <button className="button subtle danger" name="move" value="remove">Remove exercise</button>
             </ActionForm>
           </div>}
-        </details> : exercise.notes && <p className="muted preserve">{exercise.notes}</p>}
+        </details> : exercise.notes && <p className="panel-footer muted preserve">{exercise.notes}</p>}
       </section>;
     })}
 
     {draft && <>
-      <section className="exercise-section stack" id="add-exercise" tabIndex={-1}>
-        <h2>Add exercise</h2>
-        <ExerciseSearch exercises={available} action={addExercise.bind(null, id)} />
+      <section className="panel exercise-section" id="add-exercise" tabIndex={-1}>
+        <div className="exercise-header"><h2>Add exercise</h2></div>
+        <div className="panel-body"><ExerciseSearch exercises={available} action={addExercise.bind(null, id)} /></div>
       </section>
+      <WorkoutNotes workout={workout} mode={mode} />
       <div className="actions workout-actions">
         <ActionForm action={endWorkout.bind(null, id, 'finish')}><button className="button primary">Finish workout</button></ActionForm>
         <ActionForm action={endWorkout.bind(null, id, 'discard')} confirm="Discard this workout and all its logged sets?">

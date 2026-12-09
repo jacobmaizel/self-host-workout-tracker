@@ -4,7 +4,7 @@ import { test, type TestContext } from 'node:test';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { openDatabase } from '../scripts/sqlite.mjs';
-import { bestSet, workingSetStats, workoutName } from '../lib/format';
+import { bestSet, loadInput, plateLoad, workingSetStats, workoutName } from '../lib/format';
 import { createStore } from '../lib/store';
 import { setFields } from '../lib/validation';
 
@@ -105,6 +105,23 @@ test('set input distinguishes unweighted, zero and fractional loads', () => {
   assert.deepEqual(setFields.parse({ load: '0', reps: '10' }), { load: 0, reps: 10 });
   assert.deepEqual(setFields.parse({ load: '2,25', reps: '10' }), { load: 225, reps: 10 });
   assert.equal(setFields.safeParse({ load: '3.141', reps: '0' }).success, false);
+});
+
+test('plate entry counts the bar once and each plate twice', () => {
+  const total = plateLoad('45', '45 + 10');
+  assert.equal(total, 15500);
+  assert.equal(setFields.parse({ load: loadInput(total), reps: '5' }).load, 15500);
+  assert.equal(plateLoad('20', '20 + 20 + 1,25'), 10250);
+  assert.equal(plateLoad('45', ''), 4500);
+  assert.equal(plateLoad('0', '2.5'), 500);
+});
+
+test('plate entry rejects missing, invalid or out-of-range weights', () => {
+  assert.equal(plateLoad('', '45'), undefined);
+  assert.equal(plateLoad('45', '45 +'), undefined);
+  assert.equal(plateLoad('45', '0'), undefined);
+  assert.equal(plateLoad('45', '-10'), undefined);
+  assert.equal(plateLoad('99999.99', '0.01'), undefined);
 });
 
 test('weight comparisons and progression use completed working sets and keep the last exercise note', (context) => {

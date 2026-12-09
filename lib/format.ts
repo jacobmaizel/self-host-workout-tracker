@@ -19,6 +19,20 @@ export function parseLoad(input: string) {
   return Math.round(Number(value.replace(',', '.')) * 100);
 }
 
+export function plateLoad(barWeight: string, platesPerSide: string): number | undefined {
+  const bar = parseLoad(barWeight);
+  if (bar == null) return undefined;
+  let total = bar;
+  if (platesPerSide.trim()) {
+    for (const input of platesPerSide.split('+')) {
+      const plate = parseLoad(input);
+      if (!plate) return undefined;
+      total += 2 * plate;
+    }
+  }
+  return parseLoad(loadInput(total)) ?? undefined;
+}
+
 export function repLabel(reps: number) {
   return `${reps} ${reps === 1 ? 'rep' : 'reps'}`;
 }
